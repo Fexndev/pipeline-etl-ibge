@@ -1,0 +1,10 @@
+__pycache__/
+*.pyc
+.env
+data/raw/
+data/processed/financas.db
+data/processed/dre_detalhado.csv
+data/processed/dre_resultado.csv
+logs/*.log
+.pytest_cache/
+context.md
