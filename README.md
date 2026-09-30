@@ -1,77 +1,77 @@
-# DRE Fiscal BR — Dashboard de Financas Publicas Municipais
+# Fiscal Statements BR | Brazilian Municipal Public Finance Dashboard
 
-Dashboard interativo que apresenta a **Demonstracao de Resultado Orcamentario** das capitais brasileiras, com dados extraidos automaticamente das APIs do IBGE e Tesouro Nacional.
+Interactive dashboard presenting the **budget result statement** of Brazilian state capitals, with data extracted automatically from the IBGE and National Treasury APIs.
 
-**[Acesse o dashboard](https://fexndev.github.io/pipeline-etl-ibge/)**
+**[Open the dashboard](https://fexndev.github.io/pipeline-etl-ibge/)**
 
-## Sobre o projeto
+## About the project
 
-Pipeline ETL que extrai, transforma e carrega dados de financas publicas de 26 capitais brasileiras, cobrindo 14 anos (2013-2026). Os dados alimentam um dashboard interativo com filtros, graficos e a estrutura completa de DRE.
+ETL pipeline that extracts, transforms and loads public finance data for 26 Brazilian state capitals, covering 14 years (2013-2026). The data feeds an interactive dashboard with filters, charts and the full statement structure.
 
-### Fontes de dados
+### Data sources
 
-| Fonte | Periodo | Frequencia | Dados |
+| Source | Period | Frequency | Data |
 |---|---|---|---|
-| IBGE/FINBRA | 2013-2024 | Anual | Receitas e despesas orcamentarias brutas |
-| SICONFI/Tesouro Nacional | 2025-2026 | Bimestral (RREO) | Execucao orcamentaria atualizada |
+| IBGE/FINBRA | 2013-2024 | Annual | Gross budget revenue and expenditure |
+| SICONFI/National Treasury | 2025-2026 | Bimonthly (RREO) | Up-to-date budget execution |
 
-### O que o dashboard mostra
+### What the dashboard shows
 
-- **Visao Geral** — Evolucao temporal de receitas, despesas, resultado e indicadores por capital (grafico + tabela)
-- **DRE** — Demonstracao de Resultado Orcamentario completa com hierarquia contabil (Contas > Subcontas > Itens) e tooltips explicativos
-- **Comparativo** — Scatter, barras empilhadas e rankings entre capitais
-- **Dataset** — Explorador de dados brutos com ordenacao, busca e soma de colunas
+- **Overview**: revenue, expenditure, result and indicators over time for each capital (chart + table)
+- **Budget statement**: full budget result statement with an accounting hierarchy (accounts > sub-accounts > items) and explanatory tooltips
+- **Comparison**: scatter plot, stacked bars and rankings across capitals
+- **Dataset**: raw data explorer with sorting, search and column totals
 
-### Indicadores calculados
+### Calculated indicators
 
-| Indicador | Formula | O que mede |
+| Indicator | Formula | What it measures |
 |---|---|---|
-| Dep. Transferencias | Transferencias / Receita Total | Quanto o municipio depende de repasses (Uniao, Estado) |
-| Receita Propria | (Receita Total - Transferencias) / Receita Total | Capacidade de arrecadacao propria |
-| Rigidez Orcamentaria | Desp. Correntes / Despesa Total | Quanto e gasto fixo (pessoal, custeio) |
-| Cap. Investimento | Desp. Capital / Despesa Total | Quanto sobra para obras e melhorias |
+| Transfer dependence | Transfers / Total revenue | How much the municipality relies on federal and state transfers |
+| Own revenue | (Total revenue - Transfers) / Total revenue | Ability to raise its own revenue |
+| Budget rigidity | Current expenditure / Total expenditure | How much is fixed spending (staff, running costs) |
+| Investment capacity | Capital expenditure / Total expenditure | How much is left for public works and improvements |
 
-## Arquitetura
+## Architecture
 
 ```
 pipeline-etl-ibge/
-├── index.html          # Dashboard interativo
+├── index.html          # Interactive dashboard
 ├── styles.css          # Design system (dark/light theme)
-├── app.js              # Logica do dashboard (Chart.js)
+├── app.js              # Dashboard logic (Chart.js)
 ├── src/
-│   ├── extract.py      # Extracao IBGE + SICONFI
-│   ├── transform.py    # Transformacao e calculo de indicadores
-│   ├── load.py         # Carga em SQLite, CSV e JSON
-│   └── pipeline.py     # Orquestrador ETL
+│   ├── extract.py      # IBGE + SICONFI extraction
+│   ├── transform.py    # Transformation and indicator calculation
+│   ├── load.py         # Load into SQLite, CSV and JSON
+│   └── pipeline.py     # ETL orchestrator
 ├── data/
 │   └── processed/
-│       └── dre_fiscal.json   # Dados para o dashboard
+│       └── dre_fiscal.json   # Data for the dashboard
 ├── tests/
 │   └── test_pipeline.py
 └── .github/
     └── workflows/
-        └── etl.yml     # Automacao bimestral
+        └── etl.yml     # Bimonthly automation
 ```
 
-## Como executar
+## How to run
 
-### Pipeline ETL
+### ETL pipeline
 
 ```bash
 pip install -r requirements.txt
 python src/pipeline.py
 ```
 
-O pipeline extrai dados das 26 capitais (IBGE 2013-2024 + SICONFI 2025-2026), calcula a DRE e gera `data/processed/dre_fiscal.json`.
+The pipeline extracts data for the 26 capitals (IBGE 2013-2024 + SICONFI 2025-2026), builds the statements and generates `data/processed/dre_fiscal.json`.
 
-### Dashboard local
+### Local dashboard
 
 ```bash
 python -m http.server 8080
-# Abrir http://localhost:8080
+# Open http://localhost:8080
 ```
 
-### Testes
+### Tests
 
 ```bash
 pytest tests/ -v
@@ -80,14 +80,20 @@ pytest tests/ -v
 ## Stack
 
 - **Backend:** Python (requests, pandas, sqlite3, pytest)
-- **Frontend:** HTML/CSS/JS puro, Chart.js, ChartDataLabels
-- **Design:** Dark/light theme, Inter + JetBrains Mono, CSS variables
-- **Automacao:** GitHub Actions (bimestral) + GitHub Pages
-- **APIs:** IBGE (Pesquisa 21/FINBRA) + SICONFI/Tesouro Nacional (RREO)
+- **Frontend:** plain HTML/CSS/JS, Chart.js, ChartDataLabels
+- **Design:** dark/light theme, Inter + JetBrains Mono, CSS variables
+- **Automation:** GitHub Actions (bimonthly) + GitHub Pages
+- **APIs:** IBGE (Survey 21/FINBRA) + SICONFI/National Treasury (RREO)
 
-## Metodologia
+## Methodology
 
-- **Receitas:** Orcamentarias brutas realizadas (podem incluir intraorcamentarias)
-- **Despesas:** Empenhadas (compromisso firmado pelo gestor — mais conservador que liquidadas)
-- **Resultado:** Receita Bruta - Despesa Empenhada (difere do resultado primario que exclui juros)
-- **SICONFI 2026:** Dados parciais (1o bimestre jan-fev)
+- **Revenue:** gross realised budget revenue (may include intra-budgetary items)
+- **Expenditure:** committed (a firm commitment by the public manager, more conservative than settled expenditure)
+- **Result:** gross revenue - committed expenditure (differs from the primary result, which excludes interest)
+- **SICONFI 2026:** partial data (1st bimester, Jan-Feb)
+
+## Glossary
+
+- **DRE**: Demonstração de Resultado, the budget result statement
+- **FINBRA**: Brazil's municipal public finance database
+- **SICONFI / RREO**: the National Treasury's reporting system and its bimonthly budget execution report

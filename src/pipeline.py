@@ -1,6 +1,6 @@
 """
-Orquestrador do Pipeline ETL — Finanças Públicas Municipais
-Executa: Extração → Transformação → Carga
+ETL pipeline orchestrator | Brazilian municipal public finances
+Runs: Extraction → Transformation → Load
 """
 
 import argparse
@@ -12,7 +12,7 @@ from typing import List, Optional
 
 import pandas as pd
 
-# Adiciona raiz do projeto ao path
+# Add the project root to the path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
@@ -41,53 +41,53 @@ def configurar_logging():
 
 
 def executar(municipios: Optional[List[str]] = None, anos: Optional[List[str]] = None):
-    """Executa o pipeline completo: Extract → Transform → Load."""
+    """Runs the full pipeline: Extract → Transform → Load."""
     logger = logging.getLogger("pipeline")
     inicio = time.time()
 
     # ── EXTRACT ──────────────────────────────────────────────
     logger.info("=" * 50)
-    logger.info("ETAPA 1/3: EXTRAÇÃO")
+    logger.info("STEP 1/3: EXTRACTION")
     logger.info("=" * 50)
 
     dados_brutos = extrair_indicadores(localidades=municipios)
 
     if not dados_brutos:
-        logger.error("Nenhum dado extraído. Abortando pipeline.")
+        logger.error("No data extracted. Aborting pipeline.")
         return
 
     caminho_raw = salvar_dados_brutos(dados_brutos, DATA_RAW)
 
     # ── SICONFI (2025+) ──────────────────────────────────────
     logger.info("=" * 50)
-    logger.info("ETAPA 1b/3: EXTRAÇÃO SICONFI (2025+)")
+    logger.info("STEP 1b/3: SICONFI EXTRACTION (2025+)")
     logger.info("=" * 50)
 
     dados_siconfi = extrair_siconfi(localidades=municipios, exercicios=[2025, 2026])
 
     # ── TRANSFORM ────────────────────────────────────────────
     logger.info("=" * 50)
-    logger.info("ETAPA 2/3: TRANSFORMAÇÃO")
+    logger.info("STEP 2/3: TRANSFORMATION")
     logger.info("=" * 50)
 
     df_detalhado = montar_dre(dados_brutos)
 
-    # Concatena dados SICONFI
+    # Concatenate SICONFI data
     if dados_siconfi:
         df_siconfi = transformar_siconfi(dados_siconfi)
         if not df_siconfi.empty:
             df_detalhado = pd.concat([df_detalhado, df_siconfi], ignore_index=True)
-            logger.info(f"Dados SICONFI integrados: {len(df_siconfi)} registros adicionais")
+            logger.info(f"SICONFI data merged: {len(df_siconfi)} additional records")
 
-    # Filtra anos se especificado
+    # Filter years if specified
     if anos:
         anos_int = [int(a) for a in anos]
         df_detalhado = df_detalhado[df_detalhado["ano"].isin(anos_int)]
-        logger.info(f"Filtrado para anos: {anos_int}")
+        logger.info(f"Filtered to years: {anos_int}")
 
     df_resultado = calcular_resultado(df_detalhado)
 
-    # Exibe DRE do primeiro município/ano mais recente como preview
+    # Show the statement for the first municipality/latest year as a preview
     if not df_resultado.empty:
         ultimo_ano = df_resultado["ano"].max()
         primeiro_cod = df_resultado["municipio_cod"].iloc[0]
@@ -96,46 +96,46 @@ def executar(municipios: Optional[List[str]] = None, anos: Optional[List[str]] =
 
     # ── LOAD ─────────────────────────────────────────────────
     logger.info("=" * 50)
-    logger.info("ETAPA 3/3: CARGA")
+    logger.info("STEP 3/3: LOAD")
     logger.info("=" * 50)
 
     caminho_db = salvar_sqlite(df_detalhado, df_resultado, DATA_PROCESSED / "financas.db")
     caminho_det, caminho_res = exportar_csv(df_detalhado, df_resultado, DATA_PROCESSED)
     caminho_json = exportar_json(df_detalhado, df_resultado, DATA_PROCESSED / "dre_fiscal.json")
 
-    # ── RESUMO ───────────────────────────────────────────────
+    # ── SUMMARY ───────────────────────────────────────────────
     duracao = time.time() - inicio
     logger.info("=" * 50)
-    logger.info("PIPELINE CONCLUÍDO")
-    logger.info(f"  Municípios: {df_resultado['municipio_cod'].nunique()}")
-    logger.info(f"  Anos: {sorted(df_resultado['ano'].unique().tolist())}")
-    logger.info(f"  Registros detalhados: {len(df_detalhado)}")
-    logger.info(f"  Resultados fiscais: {len(df_resultado)}")
-    logger.info(f"  Arquivos gerados:")
+    logger.info("PIPELINE COMPLETE")
+    logger.info(f"  Municipalities: {df_resultado['municipio_cod'].nunique()}")
+    logger.info(f"  Years: {sorted(df_resultado['ano'].unique().tolist())}")
+    logger.info(f"  Detailed records: {len(df_detalhado)}")
+    logger.info(f"  Fiscal results: {len(df_resultado)}")
+    logger.info(f"  Files generated:")
     logger.info(f"    - {caminho_raw}")
     logger.info(f"    - {caminho_db}")
     logger.info(f"    - {caminho_det}")
     logger.info(f"    - {caminho_res}")
     logger.info(f"    - {caminho_json}")
-    logger.info(f"  Duração: {duracao:.1f}s")
+    logger.info(f"  Duration: {duracao:.1f}s")
     logger.info("=" * 50)
 
 
 def main():
     parser = argparse.ArgumentParser(
-        description="Pipeline ETL — DRE Fiscal Municipal (API IBGE)"
+        description="ETL pipeline | Municipal fiscal statements (IBGE API)"
     )
     parser.add_argument(
         "--municipios",
         nargs="+",
         default=None,
-        help="Códigos IBGE dos municípios (default: 27 capitais)",
+        help="IBGE municipality codes (default: 27 capitals)",
     )
     parser.add_argument(
         "--anos",
         nargs="+",
         default=None,
-        help="Anos para filtrar (default: todos disponíveis 2013-2024)",
+        help="Years to filter (default: all available 2013-2024)",
     )
     args = parser.parse_args()
 

@@ -339,7 +339,7 @@ body {
     flex-direction: column;
 }
 
-/* ── Visao Geral: tabela premium ── */
+/* ── Overview: premium table ── */
 
 .visao-split .data-table {
     border: none;
@@ -385,7 +385,7 @@ body {
     flex: 1;
 }
 
-/* ── Paginação ── */
+/* ── Pagination ── */
 
 .table-pager {
     display: flex;
@@ -429,7 +429,7 @@ body {
 }
 
 /* ═══════════════════════════════════════
-   DRE TABLE
+   BUDGET STATEMENT TABLE
    ═══════════════════════════════════════ */
 
 .dre-card {
@@ -479,7 +479,7 @@ body {
 
 .dre-table .val-zero { color: var(--text-muted); }
 
-/* Nível 0: Conta principal (RECEITAS, DESPESAS) */
+/* Level 0: main account (REVENUE, EXPENDITURE) */
 .dre-l0 td {
     font-weight: 800;
     font-size: 0.8rem;
@@ -492,7 +492,7 @@ body {
 
 .dre-l0:first-child td { padding-top: 8px; }
 
-/* Nível 1: Subconta (Rec. Correntes, Rec. Capital) */
+/* Level 1: sub-account (current revenue, capital revenue) */
 .dre-l1 td {
     font-weight: 600;
     color: var(--text-primary);
@@ -502,16 +502,16 @@ body {
 
 .dre-l1 td:first-child { padding-left: 16px; }
 
-/* Nível 2: Item (Impostos, Contribuições...) */
+/* Level 2: item (taxes, contributions...) */
 .dre-l2 td { color: var(--text-secondary); }
 .dre-l2 td:first-child { padding-left: 36px; }
 
-/* Subtotal: linha de fechamento de grupo */
+/* Subtotal: group closing row */
 .dre-subtotal { border-top: 1px solid var(--border); }
 .dre-subtotal td { font-weight: 700; padding-top: 8px; }
 .dre-subtotal td:first-child { padding-left: 16px; }
 
-/* Total: linha grande (RECEITA TOTAL, DESPESA TOTAL) */
+/* Total: large row (TOTAL REVENUE, TOTAL EXPENDITURE) */
 .dre-total { border-top: 2px solid var(--border); }
 .dre-total td {
     font-weight: 800;
@@ -519,7 +519,7 @@ body {
     padding: 12px 0;
 }
 
-/* Resultado: destaque máximo */
+/* Result: maximum emphasis */
 .dre-resultado {
     border-top: 3px double var(--border);
 }
@@ -544,7 +544,7 @@ body {
     background: rgba(248,81,73,.08);
 }
 
-/* Indicadores */
+/* Indicators */
 .dre-indicadores {
     display: grid;
     grid-template-columns: repeat(4, 1fr);
@@ -578,7 +578,7 @@ body {
 }
 
 /* ═══════════════════════════════════════
-   TOOLTIPS & DIDATICO
+   TOOLTIPS & EXPLANATIONS
    ═══════════════════════════════════════ */
 
 .info-tip {

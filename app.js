@@ -1,31 +1,31 @@
 /**
- * DRE Fiscal BR — app.js
- * Dashboard interativo de Finanças Públicas Municipais (FINBRA/IBGE).
+ * Fiscal Statements BR | app.js
+ * Interactive dashboard of Brazilian municipal public finances (FINBRA/IBGE).
  */
 
 Chart.register(ChartDataLabels);
 
 /* ═══════════════════════════════════════
-   INDICADORES DA DRE
+   BUDGET STATEMENT LINE ITEMS
    ═══════════════════════════════════════ */
 
 const RECEITAS_CORRENTES = {
-    165603: 'Impostos, Taxas e Contrib. de Melhoria',
-    165607: 'Contribuicoes',
-    165608: 'Receita Patrimonial',
-    165609: 'Receita Agropecuaria',
-    165610: 'Receita Industrial',
-    165611: 'Receita de Servicos',
-    165612: 'Transferencias Correntes',
-    165613: 'Outras Receitas Correntes',
+    165603: 'Taxes, Fees and Improvement Levies',
+    165607: 'Contributions',
+    165608: 'Property Income',
+    165609: 'Agricultural Revenue',
+    165610: 'Industrial Revenue',
+    165611: 'Service Revenue',
+    165612: 'Current Transfers',
+    165613: 'Other Current Revenue',
 };
 
 const RECEITAS_CAPITAL = {
-    165614: 'Operacoes de Credito',
-    165615: 'Alienacao de Bens',
-    165616: 'Amortizacao de Emprestimos',
-    165617: 'Transferencias de Capital',
-    165618: 'Outras Receitas de Capital',
+    165614: 'Credit Operations',
+    165615: 'Asset Sales',
+    165616: 'Loan Repayments Received',
+    165617: 'Capital Transfers',
+    165618: 'Other Capital Revenue',
 };
 
 /* ═══════════════════════════════════════
@@ -36,7 +36,7 @@ const TODOS_INDICADORES = { ...RECEITAS_CORRENTES, ...RECEITAS_CAPITAL };
 
 const appState = {
     raw: null,
-    municipio: null,   // null = todas
+    municipio: null,   // null = all
     ano: 2024,
     aba: 'visao-geral',
     charts: [],
@@ -51,27 +51,27 @@ const appState = {
 
 function fmtBRL(n) {
     if (n == null) return '—';
-    return n.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', minimumFractionDigits: 0, maximumFractionDigits: 0 });
+    return n.toLocaleString('en-GB', { style: 'currency', currency: 'BRL', minimumFractionDigits: 0, maximumFractionDigits: 0 });
 }
 
 function fmtCompact(n) {
     if (n == null) return '—';
     const abs = Math.abs(n);
     const sign = n < 0 ? '-' : '';
-    if (abs >= 1e9) return sign + 'R$ ' + (abs / 1e9).toFixed(2).replace('.', ',') + ' bi';
-    if (abs >= 1e6) return sign + 'R$ ' + (abs / 1e6).toFixed(0) + ' mi';
+    if (abs >= 1e9) return sign + 'R$ ' + (abs / 1e9).toFixed(2) + 'B';
+    if (abs >= 1e6) return sign + 'R$ ' + (abs / 1e6).toFixed(0) + 'M';
     return fmtBRL(n);
 }
 
 function fmtPct(n) {
     if (n == null) return '—';
-    return n.toFixed(1).replace('.', ',') + '%';
+    return n.toFixed(1) + '%';
 }
 
 function fmtVar(n) {
     if (n == null) return '—';
     const sign = n > 0 ? '+' : '';
-    return sign + n.toFixed(1).replace('.', ',') + '%';
+    return sign + n.toFixed(1) + '%';
 }
 
 function varClass(n) {
@@ -112,23 +112,23 @@ function renderHeader() {
                 <span class="header-badge">FINBRA / IBGE</span>
             </div>
             <div class="header-right">
-                <button class="theme-toggle" id="themeToggle" title="Alternar tema">🌙</button>
+                <button class="theme-toggle" id="themeToggle" title="Toggle theme">🌙</button>
             </div>
         </header>
     `;
 }
 
 /* ═══════════════════════════════════════
-   RENDER: FILTROS
+   RENDER: FILTERS
    ═══════════════════════════════════════ */
 
 function renderFilters() {
     const { municipios, anos } = appState.raw;
 
-    // Ordena municípios por nome
+    // Sort municipalities by name
     const sorted = Object.entries(municipios).sort((a, b) => a[1].localeCompare(b[1]));
 
-    const munOpts = [`<option value="">Todas as Capitais</option>`]
+    const munOpts = [`<option value="">All state capitals</option>`]
         .concat(sorted.map(([cod, nome]) =>
             `<option value="${cod}" ${appState.municipio === cod ? 'selected' : ''}>${nome}</option>`
         )).join('');
@@ -140,11 +140,11 @@ function renderFilters() {
     return `
         <div class="filter-bar">
             <div class="filter-group">
-                <span class="filter-label">Municipio</span>
+                <span class="filter-label">Municipality</span>
                 <select class="filter-select" id="filterMunicipio">${munOpts}</select>
             </div>
             <div class="filter-group">
-                <span class="filter-label">Periodo</span>
+                <span class="filter-label">Year</span>
                 <select class="filter-select" id="filterAno">${anoOpts}</select>
             </div>
         </div>
@@ -160,10 +160,10 @@ function renderKPIs() {
     const cod = appState.municipio;
 
     if (cod) {
-        // KPIs de 1 município
+        // KPIs for a single municipality
         const r = getResultado(cod, ano);
         const rAnt = getResultado(cod, ano - 1);
-        if (!r) return '<div class="kpi-grid"><div class="kpi-card"><div class="kpi-label">Sem dados</div><div class="kpi-value">—</div></div></div>';
+        if (!r) return '<div class="kpi-grid"><div class="kpi-card"><div class="kpi-label">No data</div><div class="kpi-value">—</div></div></div>';
 
         const varRec = rAnt ? ((r.rec_total - rAnt.rec_total) / rAnt.rec_total * 100) : null;
         const varDesp = rAnt ? ((r.desp_total - rAnt.desp_total) / rAnt.desp_total * 100) : null;
@@ -172,33 +172,33 @@ function renderKPIs() {
         return `
             <div class="kpi-grid">
                 <div class="kpi-card">
-                    <div class="kpi-label">Receita Total</div>
+                    <div class="kpi-label">Total Revenue</div>
                     <div class="kpi-value">${fmtCompact(r.rec_total)}</div>
                     <div class="kpi-detail ${varClass(varRec)}">${varRec != null ? fmtVar(varRec) + ' vs ' + (ano - 1) : '—'}</div>
-                    <div class="kpi-desc">Tudo que o municipio arrecadou: impostos, taxas, transferencias e outras fontes</div>
+                    <div class="kpi-desc">Everything the municipality collected: taxes, fees, transfers and other sources</div>
                 </div>
                 <div class="kpi-card">
-                    <div class="kpi-label">Despesa Empenhada</div>
+                    <div class="kpi-label">Committed Expenditure</div>
                     <div class="kpi-value">${fmtCompact(r.desp_total)}</div>
                     <div class="kpi-detail ${varClass(varDesp ? -varDesp : null)}">${varDesp != null ? fmtVar(varDesp) + ' vs ' + (ano - 1) : '—'}</div>
-                    <div class="kpi-desc">Tudo que o municipio comprometeu gastar: custeio da maquina + investimentos</div>
+                    <div class="kpi-desc">Everything the municipality committed to spend: running costs + investment</div>
                 </div>
                 <div class="kpi-card">
-                    <div class="kpi-label">Resultado Orcamentario</div>
+                    <div class="kpi-label">Budget Result</div>
                     <div class="kpi-value" style="color: var(--accent-${sinal ? 'green' : 'red'})">${fmtCompact(r.resultado)}</div>
-                    <div class="kpi-detail"><span class="kpi-badge ${sinal ? 'superavit' : 'deficit'}">${sinal ? 'Superavit' : 'Deficit'}</span></div>
-                    <div class="kpi-desc">Receita - Despesa. Positivo = sobrou. Negativo = gastou mais do que arrecadou</div>
+                    <div class="kpi-detail"><span class="kpi-badge ${sinal ? 'superavit' : 'deficit'}">${sinal ? 'Surplus' : 'Deficit'}</span></div>
+                    <div class="kpi-desc">Revenue - Expenditure. Positive = surplus. Negative = spent more than it collected</div>
                 </div>
                 <div class="kpi-card">
-                    <div class="kpi-label">Dep. Transferencias</div>
+                    <div class="kpi-label">Transfer Dependence</div>
                     <div class="kpi-value">${fmtPct(r.pct_transf)}</div>
-                    <div class="kpi-detail">${r.pct_transf > 60 ? 'Alta dependencia' : r.pct_transf > 40 ? 'Dependencia moderada' : 'Baixa dependencia'}</div>
-                    <div class="kpi-desc">Quanto da receita veio de repasses (Uniao, Estado) vs arrecadacao propria</div>
+                    <div class="kpi-detail">${r.pct_transf > 60 ? 'High dependence' : r.pct_transf > 40 ? 'Moderate dependence' : 'Low dependence'}</div>
+                    <div class="kpi-desc">How much revenue came from transfers (federal and state) vs own collection</div>
                 </div>
             </div>
         `;
     } else {
-        // KPIs agregados
+        // Aggregate KPIs
         const all = getResultados(ano);
         if (!all.length) return '';
 
@@ -210,24 +210,24 @@ function renderKPIs() {
         return `
             <div class="kpi-grid">
                 <div class="kpi-card">
-                    <div class="kpi-label">Receita Total (${all.length} capitais)</div>
+                    <div class="kpi-label">Total Revenue (${all.length} capitals)</div>
                     <div class="kpi-value">${fmtCompact(recTotal)}</div>
-                    <div class="kpi-desc">Soma de tudo que as ${all.length} capitais arrecadaram no exercicio</div>
+                    <div class="kpi-desc">Sum of everything the ${all.length} capitals collected in the fiscal year</div>
                 </div>
                 <div class="kpi-card">
-                    <div class="kpi-label">Despesa Empenhada (${all.length} capitais)</div>
+                    <div class="kpi-label">Committed Expenditure (${all.length} capitals)</div>
                     <div class="kpi-value">${fmtCompact(despTotal)}</div>
-                    <div class="kpi-desc">Soma de tudo que as ${all.length} capitais comprometeram gastar</div>
+                    <div class="kpi-desc">Sum of everything the ${all.length} capitals committed to spend</div>
                 </div>
                 <div class="kpi-card">
-                    <div class="kpi-label">Capitais Superavitarias</div>
+                    <div class="kpi-label">Capitals in Surplus</div>
                     <div class="kpi-value" style="color: var(--accent-green)">${superavit} <span style="font-size:.9rem;color:var(--text-secondary)">/ ${all.length}</span></div>
-                    <div class="kpi-desc">${all.length - superavit} gastaram mais do que arrecadaram</div>
+                    <div class="kpi-desc">${all.length - superavit} spent more than they collected</div>
                 </div>
                 <div class="kpi-card">
-                    <div class="kpi-label">Media Dep. Transferencias</div>
+                    <div class="kpi-label">Average Transfer Dependence</div>
                     <div class="kpi-value">${fmtPct(mediaTransf)}</div>
-                    <div class="kpi-desc">Em media, ${fmtPct(mediaTransf)} da receita das capitais vem de repasses</div>
+                    <div class="kpi-desc">On average, ${fmtPct(mediaTransf)} of the capitals' revenue comes from transfers</div>
                 </div>
             </div>
         `;
@@ -240,9 +240,9 @@ function renderKPIs() {
 
 function renderTabs() {
     const tabs = [
-        { id: 'visao-geral', label: 'Visao Geral' },
+        { id: 'visao-geral', label: 'Overview' },
         { id: 'dre', label: 'DRE' },
-        { id: 'comparativo', label: 'Comparativo' },
+        { id: 'comparativo', label: 'Comparison' },
         { id: 'dataset', label: 'Dataset' },
     ];
 
@@ -252,7 +252,7 @@ function renderTabs() {
 }
 
 /* ═══════════════════════════════════════
-   ABA: VISAO GERAL
+   TAB: OVERVIEW
    ═══════════════════════════════════════ */
 
 const PAGE_SIZE = 5;
@@ -279,9 +279,9 @@ function renderVisaoGeral() {
     const cod = appState.municipio || '3550308';
     const nome = appState.raw.municipios[cod];
     const anos = appState.raw.anos;
-    const dados = anos.map(a => getResultado(cod, a)).filter(Boolean).reverse(); // mais recente primeiro
+    const dados = anos.map(a => getResultado(cod, a)).filter(Boolean).reverse(); // newest first
 
-    // Rows para cada tabela
+    // Rows for each table
     const rows1 = dados.map(r => `<tr>
         <td class="num">${r.ano}</td>
         <td class="num">${fmtCompact(r.rec_total)}</td>
@@ -307,39 +307,39 @@ function renderVisaoGeral() {
         </tr>`;
     });
 
-    // Guardar rows no state para paginação
+    // Keep rows in state for pagination
     appState._visaoRows = { t1: rows1, t2: rows2, t3: rows3 };
     appState._visaoPages = { t1: 1, t2: 1, t3: 1 };
 
-    const aviso = !appState.municipio ? '<p style="font-size:0.75rem;color:var(--text-muted);margin-bottom:16px">Selecione uma capital no filtro acima para visualizar outra cidade</p>' : '';
+    const aviso = !appState.municipio ? '<p style="font-size:0.75rem;color:var(--text-muted);margin-bottom:16px">Select a capital in the filter above to view another city</p>' : '';
 
     return `
         <div class="content">
             ${aviso}
             <div class="chart-card">
-                <div class="chart-title">Receita vs Despesa — ${nome}</div>
+                <div class="chart-title">Revenue vs Expenditure | ${nome}</div>
                 <div class="visao-split">
                     <div class="chart-side"><div class="chart-container" style="height:300px"><canvas id="chartEvolucao"></canvas></div></div>
                     <div class="table-side" id="paged-t1">
-                        ${pagedTable('t1', '<th class="num">Ano</th><th class="num">Receita</th><th class="num">Despesa</th><th class="num">Resultado</th>', rows1, 1)}
+                        ${pagedTable('t1', '<th class="num">Year</th><th class="num">Revenue</th><th class="num">Expenditure</th><th class="num">Result</th>', rows1, 1)}
                     </div>
                 </div>
             </div>
             <div class="chart-card">
-                <div class="chart-title">Resultado Orcamentario — ${nome}</div>
+                <div class="chart-title">Budget Result | ${nome}</div>
                 <div class="visao-split">
                     <div class="chart-side"><div class="chart-container" style="height:280px"><canvas id="chartResultado"></canvas></div></div>
                     <div class="table-side" id="paged-t2">
-                        ${pagedTable('t2', '<th class="num">Ano</th><th class="num">Resultado</th><th class="num">Receita</th><th class="num">Despesa</th>', rows2, 1)}
+                        ${pagedTable('t2', '<th class="num">Year</th><th class="num">Result</th><th class="num">Revenue</th><th class="num">Expenditure</th>', rows2, 1)}
                     </div>
                 </div>
             </div>
             <div class="chart-card">
-                <div class="chart-title">Indicadores Fiscais — ${nome}</div>
+                <div class="chart-title">Fiscal Indicators | ${nome}</div>
                 <div class="visao-split">
                     <div class="chart-side"><div class="chart-container" style="height:280px"><canvas id="chartIndicadores"></canvas></div></div>
                     <div class="table-side" id="paged-t3">
-                        ${pagedTable('t3', '<th class="num">Ano</th><th class="num">%Transf.</th><th class="num">%Propria</th><th class="num">Rigidez</th><th class="num">Cap.Inv.</th>', rows3, 1)}
+                        ${pagedTable('t3', '<th class="num">Year</th><th class="num">%Transf.</th><th class="num">%Own</th><th class="num">Rigidity</th><th class="num">Inv.Cap.</th>', rows3, 1)}
                     </div>
                 </div>
             </div>
@@ -384,17 +384,17 @@ function mountVisaoGeral() {
     const pad = { left: 30, right: 30, top: 32, bottom: 6 };
     const xAxis = { offset: true, ticks: { color: textSec, font: { size: 10 }, autoSkip: false, maxRotation: 0 }, grid: { display: false } };
 
-    // 1) Receita vs Despesa — linhas com área
+    // 1) Revenue vs Expenditure: area lines
     appState.charts.push(new Chart(document.getElementById('chartEvolucao'), {
         type: 'line',
         data: {
             labels,
             datasets: [
-                { label: 'Receita', data: dados.map(d => d.rec_total),
+                { label: 'Revenue', data: dados.map(d => d.rec_total),
                   borderColor: green, backgroundColor: green + '12', fill: true,
                   borderWidth: 2.5, tension: 0.3, pointRadius: 3, pointBackgroundColor: green,
                   datalabels: dlBox(green, v => fmtCompact(v)) },
-                { label: 'Despesa', data: dados.map(d => d.desp_total),
+                { label: 'Expenditure', data: dados.map(d => d.desp_total),
                   borderColor: red, backgroundColor: red + '12', fill: true,
                   borderWidth: 2.5, tension: 0.3, pointRadius: 3, pointBackgroundColor: red,
                   datalabels: { ...dlBox(red, v => fmtCompact(v)), align: 'bottom' } },
@@ -412,13 +412,13 @@ function mountVisaoGeral() {
         },
     }));
 
-    // 2) Resultado Orçamentário — barras verticais divergentes
+    // 2) Budget result: diverging vertical bars
     appState.charts.push(new Chart(document.getElementById('chartResultado'), {
         type: 'bar',
         data: {
             labels,
             datasets: [{
-                label: 'Resultado', data: dados.map(d => d.resultado),
+                label: 'Result', data: dados.map(d => d.resultado),
                 backgroundColor: dados.map(d => d.resultado >= 0 ? green + '70' : red + '70'),
                 borderColor: dados.map(d => d.resultado >= 0 ? green : red),
                 borderWidth: 1, borderRadius: 4,
@@ -436,25 +436,25 @@ function mountVisaoGeral() {
         },
     }));
 
-    // 3) Indicadores fiscais — linhas múltiplas
+    // 3) Fiscal indicators: multiple lines
     appState.charts.push(new Chart(document.getElementById('chartIndicadores'), {
         type: 'line',
         data: {
             labels,
             datasets: [
-                { label: '% Transferencias', data: dados.map(d => d.pct_transf),
+                { label: '% Transfers', data: dados.map(d => d.pct_transf),
                   borderColor: yellow, fill: false,
                   borderWidth: 2, tension: 0.3, pointRadius: 3, pointBackgroundColor: yellow,
                   datalabels: { display: false } },
-                { label: '% Receita Propria', data: dados.map(d => d.pct_propria),
+                { label: '% Own Revenue', data: dados.map(d => d.pct_propria),
                   borderColor: blue, fill: false,
                   borderWidth: 2, tension: 0.3, pointRadius: 3, pointBackgroundColor: blue,
                   datalabels: { display: false } },
-                { label: 'Rigidez', data: dados.map(d => d.rigidez),
+                { label: 'Rigidity', data: dados.map(d => d.rigidez),
                   borderColor: red, fill: false,
                   borderWidth: 2, borderDash: [5, 3], tension: 0.3, pointRadius: 3, pointBackgroundColor: red,
                   datalabels: { display: false } },
-                { label: 'Cap. Investimento', data: dados.map(d => d.cap_invest),
+                { label: 'Investment Capacity', data: dados.map(d => d.cap_invest),
                   borderColor: green, fill: false,
                   borderWidth: 2, borderDash: [5, 3], tension: 0.3, pointRadius: 3, pointBackgroundColor: green,
                   datalabels: { display: false } },
@@ -474,7 +474,7 @@ function mountVisaoGeral() {
 }
 
 /* ═══════════════════════════════════════
-   ABA: DRE
+   TAB: BUDGET STATEMENT
    ═══════════════════════════════════════ */
 
 function fmtDreVal(n) {
@@ -483,21 +483,21 @@ function fmtDreVal(n) {
 }
 
 const TIPS = {
-    165603: 'ISS, IPTU, ITBI e taxas municipais — arrecadacao propria do municipio',
-    165607: 'COSIP (iluminacao publica) e contribuicoes previdenciarias do servidor',
-    165608: 'Rendimentos de aplicacoes financeiras, alugueis e concessoes',
-    165609: 'Receita de atividades agropecuarias — rara em capitais',
-    165610: 'Receita de atividades industriais — rara em capitais',
-    165611: 'Receita por servicos prestados pelo municipio (taxas administrativas)',
-    165612: 'FPM, cota ICMS, FUNDEB e outros repasses da Uniao e Estado',
-    165613: 'Multas, juros, indenizacoes e receitas nao classificadas acima',
-    165614: 'Emprestimos e financiamentos contratados pelo municipio',
-    165615: 'Venda de imoveis e bens do patrimonio publico',
-    165616: 'Recebimento de emprestimos concedidos a terceiros',
-    165617: 'Convenios e repasses da Uniao/Estado para obras e investimentos',
-    165618: 'Outras receitas de capital nao classificadas acima',
-    'desp_corrente': 'Pessoal, encargos, custeio, servicos — gastos de manutencao da maquina',
-    'desp_capital': 'Obras, equipamentos, investimentos — gastos que geram patrimonio',
+    165603: 'ISS, IPTU, ITBI and municipal fees: the municipality\'s own tax collection',
+    165607: 'COSIP (street lighting) and civil servant pension contributions',
+    165608: 'Income from financial investments, rents and concessions',
+    165609: 'Revenue from agricultural activities: rare in capitals',
+    165610: 'Revenue from industrial activities: rare in capitals',
+    165611: 'Revenue from services provided by the municipality (administrative fees)',
+    165612: 'FPM, ICMS share, FUNDEB and other federal and state transfers',
+    165613: 'Fines, interest, compensation and revenue not classified above',
+    165614: 'Loans and financing taken out by the municipality',
+    165615: 'Sale of property and public assets',
+    165616: 'Repayment of loans granted to third parties',
+    165617: 'Federal/state agreements and transfers for public works and investment',
+    165618: 'Other capital revenue not classified above',
+    'desp_corrente': 'Staff, charges, running costs, services: spending to keep the administration running',
+    'desp_capital': 'Public works, equipment, investment: spending that builds assets',
 };
 
 function tip(id) {
@@ -510,37 +510,37 @@ function buildDreRows(r, det) {
     const sinal = r.resultado >= 0;
     const rows = [];
 
-    // L0: RECEITAS
-    rows.push(`<tr class="dre-l0"><td>Receitas</td><td></td></tr>`);
+    // L0: REVENUE
+    rows.push(`<tr class="dre-l0"><td>Revenue</td><td></td></tr>`);
 
-    // L1: Receitas Correntes
-    rows.push(`<tr class="dre-l1"><td>Receitas Correntes</td><td>${fmtBRL(r.rec_corrente)}</td></tr>`);
+    // L1: Current revenue
+    rows.push(`<tr class="dre-l1"><td>Current Revenue</td><td>${fmtBRL(r.rec_corrente)}</td></tr>`);
     for (const [id, nome] of Object.entries(RECEITAS_CORRENTES)) {
         rows.push(`<tr class="dre-l2"><td><span${tip(+id)}>${nome}</span></td><td>${fmtDreVal(val(+id))}</td></tr>`);
     }
 
-    // L1: Receitas de Capital
-    rows.push(`<tr class="dre-l1"><td>Receitas de Capital</td><td>${fmtBRL(r.rec_capital)}</td></tr>`);
+    // L1: Capital revenue
+    rows.push(`<tr class="dre-l1"><td>Capital Revenue</td><td>${fmtBRL(r.rec_capital)}</td></tr>`);
     for (const [id, nome] of Object.entries(RECEITAS_CAPITAL)) {
         rows.push(`<tr class="dre-l2"><td><span${tip(+id)}>${nome}</span></td><td>${fmtDreVal(val(+id))}</td></tr>`);
     }
 
-    // TOTAL RECEITA
-    rows.push(`<tr class="dre-total"><td>Receita Total</td><td>${fmtBRL(r.rec_total)}</td></tr>`);
+    // TOTAL REVENUE
+    rows.push(`<tr class="dre-total"><td>Total Revenue</td><td>${fmtBRL(r.rec_total)}</td></tr>`);
 
-    // L0: DESPESAS
-    rows.push(`<tr class="dre-l0"><td>Despesas</td><td></td></tr>`);
+    // L0: EXPENDITURE
+    rows.push(`<tr class="dre-l0"><td>Expenditure</td><td></td></tr>`);
 
-    // L1: Despesas Empenhadas
-    rows.push(`<tr class="dre-l1"><td>Despesas Empenhadas</td><td>${fmtBRL(r.desp_total)}</td></tr>`);
-    rows.push(`<tr class="dre-l2"><td><span${tip('desp_corrente')}>Despesas Correntes</span></td><td>${fmtBRL(r.desp_corrente)}</td></tr>`);
-    rows.push(`<tr class="dre-l2"><td><span${tip('desp_capital')}>Despesas de Capital</span></td><td>${fmtBRL(r.desp_capital)}</td></tr>`);
+    // L1: Committed expenditure
+    rows.push(`<tr class="dre-l1"><td>Committed Expenditure</td><td>${fmtBRL(r.desp_total)}</td></tr>`);
+    rows.push(`<tr class="dre-l2"><td><span${tip('desp_corrente')}>Current Expenditure</span></td><td>${fmtBRL(r.desp_corrente)}</td></tr>`);
+    rows.push(`<tr class="dre-l2"><td><span${tip('desp_capital')}>Capital Expenditure</span></td><td>${fmtBRL(r.desp_capital)}</td></tr>`);
 
-    // TOTAL DESPESA
-    rows.push(`<tr class="dre-total"><td>Despesa Total Empenhada</td><td>${fmtBRL(r.desp_total)}</td></tr>`);
+    // TOTAL EXPENDITURE
+    rows.push(`<tr class="dre-total"><td>Total Committed Expenditure</td><td>${fmtBRL(r.desp_total)}</td></tr>`);
 
-    // RESULTADO
-    rows.push(`<tr class="dre-resultado ${sinal ? 'superavit' : 'deficit'}"><td>Resultado Orcamentario — ${sinal ? 'Superavit' : 'Deficit'}</td><td>${fmtBRL(r.resultado)}</td></tr>`);
+    // RESULT
+    rows.push(`<tr class="dre-resultado ${sinal ? 'superavit' : 'deficit'}"><td>Budget Result | ${sinal ? 'Surplus' : 'Deficit'}</td><td>${fmtBRL(r.resultado)}</td></tr>`);
 
     return rows.join('');
 }
@@ -550,7 +550,7 @@ function renderDRE() {
     const cod = appState.municipio || '3550308'; // Default: São Paulo
 
     const r = getResultado(cod, ano);
-    if (!r) return `<div class="content"><div class="dre-card"><p>Sem dados para ${ano}</p></div></div>`;
+    if (!r) return `<div class="content"><div class="dre-card"><p>No data for ${ano}</p></div></div>`;
 
     const det = getDetalhado(cod, ano);
     const nomeMun = appState.raw.municipios[cod];
@@ -559,32 +559,32 @@ function renderDRE() {
         <div class="content">
             <div class="dre-card">
                 <div class="dre-header">
-                    <h2>Demonstracao de Resultado Orcamentario</h2>
-                    <p>${nomeMun} — Exercicio ${ano}</p>
+                    <h2>Budget Result Statement</h2>
+                    <p>${nomeMun} | Fiscal year ${ano}</p>
                 </div>
                 <table class="dre-table">
                     <tbody>${buildDreRows(r, det)}</tbody>
                 </table>
                 <div class="dre-indicadores">
                     <div class="dre-indicador">
-                        <span class="dre-indicador-label">Dep. Transferencias</span>
+                        <span class="dre-indicador-label">Transfer Dependence</span>
                         <span class="dre-indicador-value">${fmtPct(r.pct_transf)}</span>
-                        <span class="dre-indicador-desc">Transferencias / Receita Total — acima de 50% = alta dependencia</span>
+                        <span class="dre-indicador-desc">Transfers / Total Revenue: above 50% = high dependence</span>
                     </div>
                     <div class="dre-indicador">
-                        <span class="dre-indicador-label">Receita Propria</span>
+                        <span class="dre-indicador-label">Own Revenue</span>
                         <span class="dre-indicador-value">${fmtPct(r.pct_propria)}</span>
-                        <span class="dre-indicador-desc">Capacidade de arrecadacao do municipio sem depender de repasses</span>
+                        <span class="dre-indicador-desc">The municipality's ability to raise revenue without relying on transfers</span>
                     </div>
                     <div class="dre-indicador">
-                        <span class="dre-indicador-label">Rigidez Orcamentaria</span>
+                        <span class="dre-indicador-label">Budget Rigidity</span>
                         <span class="dre-indicador-value">${fmtPct(r.rigidez)}</span>
-                        <span class="dre-indicador-desc">Desp. Correntes / Desp. Total — quanto e gasto fixo (pessoal, custeio)</span>
+                        <span class="dre-indicador-desc">Current Exp. / Total Exp.: how much is fixed spending (staff, running costs)</span>
                     </div>
                     <div class="dre-indicador">
-                        <span class="dre-indicador-label">Cap. Investimento</span>
+                        <span class="dre-indicador-label">Investment Capacity</span>
                         <span class="dre-indicador-value">${fmtPct(r.cap_invest)}</span>
-                        <span class="dre-indicador-desc">Desp. Capital / Desp. Total — quanto sobra para obras e melhorias</span>
+                        <span class="dre-indicador-desc">Capital Exp. / Total Exp.: how much is left for public works and improvements</span>
                     </div>
                 </div>
             </div>
@@ -593,7 +593,7 @@ function renderDRE() {
 }
 
 /* ═══════════════════════════════════════
-   ABA: COMPARATIVO
+   TAB: COMPARISON
    ═══════════════════════════════════════ */
 
 function renderComparativo() {
@@ -601,11 +601,11 @@ function renderComparativo() {
         <div class="content">
             <div class="charts-grid">
                 <div class="chart-card" style="margin:0">
-                    <div class="chart-title">Receita Propria vs Transferencias (${appState.ano})</div>
+                    <div class="chart-title">Own Revenue vs Transfers (${appState.ano})</div>
                     <div class="chart-container" style="height:550px"><canvas id="chartPropria"></canvas></div>
                 </div>
                 <div class="chart-card" style="margin:0">
-                    <div class="chart-title">Rigidez Orcamentaria vs Capacidade de Investimento (${appState.ano})</div>
+                    <div class="chart-title">Budget Rigidity vs Investment Capacity (${appState.ano})</div>
                     <div class="chart-container" style="height:550px"><canvas id="chartScatter"></canvas></div>
                 </div>
             </div>
@@ -637,16 +637,16 @@ function mountComparativo() {
         },
     };
 
-    // Receita Própria vs Transferências
+    // Own revenue vs transfers
     const sorted = all.slice().sort((a, b) => a.pct_propria - b.pct_propria);
     appState.charts.push(new Chart(document.getElementById('chartPropria'), {
         type: 'bar',
         data: {
             labels: sorted.map(r => appState.raw.municipios[r.cod]),
             datasets: [
-                { label: 'Rec. Propria', data: sorted.map(r => r.pct_propria), backgroundColor: blue + '90', borderWidth: 0,
+                { label: 'Own Rev.', data: sorted.map(r => r.pct_propria), backgroundColor: blue + '90', borderWidth: 0,
                   datalabels: { display: true, anchor: 'center', align: 'center', color: '#fff', font: { family: "'JetBrains Mono'", size: 9, weight: 700 }, formatter: v => v >= 10 ? fmtPct(v) : '' } },
-                { label: 'Transferencias', data: sorted.map(r => r.pct_transf), backgroundColor: yellow + '90', borderWidth: 0,
+                { label: 'Transfers', data: sorted.map(r => r.pct_transf), backgroundColor: yellow + '90', borderWidth: 0,
                   datalabels: { display: true, anchor: 'center', align: 'center', color: '#fff', font: { family: "'JetBrains Mono'", size: 9, weight: 700 }, formatter: v => v >= 10 ? fmtPct(v) : '' } },
             ],
         },
@@ -660,7 +660,7 @@ function mountComparativo() {
         },
     }));
 
-    // Scatter: Rigidez vs Investimento
+    // Scatter: rigidity vs investment
     const maxRec = Math.max(...all.map(r => r.rec_total));
     appState.charts.push(new Chart(document.getElementById('chartScatter'), {
         type: 'scatter',
@@ -699,15 +699,15 @@ function mountComparativo() {
                 },
             },
             scales: {
-                x: { title: { display: true, text: 'Rigidez Orcamentaria (%)', color: textSec }, ticks: { color: textSec, callback: v => v + '%' }, grid: { color: border + '30' } },
-                y: { title: { display: true, text: 'Cap. Investimento (%)', color: textSec }, ticks: { color: textSec, callback: v => v + '%' }, grid: { color: border + '30' } },
+                x: { title: { display: true, text: 'Budget Rigidity (%)', color: textSec }, ticks: { color: textSec, callback: v => v + '%' }, grid: { color: border + '30' } },
+                y: { title: { display: true, text: 'Investment Capacity (%)', color: textSec }, ticks: { color: textSec, callback: v => v + '%' }, grid: { color: border + '30' } },
             },
         },
     }));
 }
 
 /* ═══════════════════════════════════════
-   ABA: DATASET EXPLORER
+   TAB: DATASET EXPLORER
    ═══════════════════════════════════════ */
 
 function getDatasetRows() {
@@ -772,19 +772,19 @@ function renderDataset() {
 
     if (isRes) {
         const cols = [
-            { key: 'nome', label: 'Municipio' },
-            { key: 'ano', label: 'Ano', num: true },
-            { key: 'rec_corrente', label: 'Rec. Corrente', num: true },
-            { key: 'rec_capital', label: 'Rec. Capital', num: true },
-            { key: 'rec_total', label: 'Rec. Total', num: true },
-            { key: 'desp_corrente', label: 'Desp. Corrente', num: true },
-            { key: 'desp_capital', label: 'Desp. Capital', num: true },
-            { key: 'desp_total', label: 'Desp. Total', num: true },
-            { key: 'resultado', label: 'Resultado', num: true },
+            { key: 'nome', label: 'Municipality' },
+            { key: 'ano', label: 'Year', num: true },
+            { key: 'rec_corrente', label: 'Current Rev.', num: true },
+            { key: 'rec_capital', label: 'Capital Rev.', num: true },
+            { key: 'rec_total', label: 'Total Rev.', num: true },
+            { key: 'desp_corrente', label: 'Current Exp.', num: true },
+            { key: 'desp_capital', label: 'Capital Exp.', num: true },
+            { key: 'desp_total', label: 'Total Exp.', num: true },
+            { key: 'resultado', label: 'Result', num: true },
             { key: 'pct_transf', label: '% Transf.', num: true },
-            { key: 'pct_propria', label: '% Propria', num: true },
-            { key: 'rigidez', label: 'Rigidez', num: true },
-            { key: 'cap_invest', label: 'Cap. Invest.', num: true },
+            { key: 'pct_propria', label: '% Own', num: true },
+            { key: 'rigidez', label: 'Rigidity', num: true },
+            { key: 'cap_invest', label: 'Inv. Cap.', num: true },
         ];
 
         headerHtml = cols.map(c =>
@@ -807,12 +807,12 @@ function renderDataset() {
             <td class="num">${fmtPct(r.cap_invest)}</td>
         </tr>`).join('');
 
-        // Footer: somas
+        // Footer: totals
         const distinctMun = new Set(rows.map(r => r.cod)).size;
         const sumFields = ['rec_corrente', 'rec_capital', 'rec_total', 'desp_corrente', 'desp_capital', 'desp_total', 'resultado'];
         const avgFields = ['pct_transf', 'pct_propria', 'rigidez', 'cap_invest'];
 
-        footerHtml = `<td>${rows.length} reg. / ${distinctMun} mun.</td><td class="num"></td>`;
+        footerHtml = `<td>${rows.length} rec. / ${distinctMun} mun.</td><td class="num"></td>`;
         for (const f of sumFields) {
             footerHtml += `<td class="num">${fmtCompact(rows.reduce((s, r) => s + r[f], 0))}</td>`;
         }
@@ -821,13 +821,13 @@ function renderDataset() {
             footerHtml += `<td class="num">${fmtPct(avg)} avg</td>`;
         }
     } else {
-        // Detalhado
+        // Detailed
         headerHtml = `
-            <th${sc('nome')} data-sort="nome">Municipio${arrow('nome')}</th>
-            <th class="num${sc('ano')}" data-sort="ano">Ano${arrow('ano')}</th>
+            <th${sc('nome')} data-sort="nome">Municipality${arrow('nome')}</th>
+            <th class="num${sc('ano')}" data-sort="ano">Year${arrow('ano')}</th>
             <th class="num${sc('id')}" data-sort="id">ID${arrow('id')}</th>
-            <th${sc('indicador')} data-sort="indicador">Indicador${arrow('indicador')}</th>
-            <th class="num${sc('valor')}" data-sort="valor">Valor${arrow('valor')}</th>
+            <th${sc('indicador')} data-sort="indicador">Line item${arrow('indicador')}</th>
+            <th class="num${sc('valor')}" data-sort="valor">Amount${arrow('valor')}</th>
         `;
 
         bodyHtml = rows.map(r => `<tr>
@@ -841,7 +841,7 @@ function renderDataset() {
         const distinctMun = new Set(rows.map(r => r.cod)).size;
         const distinctInd = new Set(rows.map(r => r.id)).size;
         const soma = rows.reduce((s, r) => s + r.valor, 0);
-        footerHtml = `<td>${rows.length} reg. / ${distinctMun} mun.</td><td class="num"></td><td class="num">${distinctInd} ind.</td><td></td><td class="num">${fmtCompact(soma)}</td>`;
+        footerHtml = `<td>${rows.length} rec. / ${distinctMun} mun.</td><td class="num"></td><td class="num">${distinctInd} ind.</td><td></td><td class="num">${fmtCompact(soma)}</td>`;
     }
 
     return `
@@ -849,11 +849,11 @@ function renderDataset() {
             <div class="chart-card">
                 <div class="data-toolbar">
                     <div class="data-toggle">
-                        <button class="data-toggle-btn ${isRes ? 'active' : ''}" data-view="resultado">Resultado</button>
-                        <button class="data-toggle-btn ${!isRes ? 'active' : ''}" data-view="detalhado">Detalhado</button>
+                        <button class="data-toggle-btn ${isRes ? 'active' : ''}" data-view="resultado">Result</button>
+                        <button class="data-toggle-btn ${!isRes ? 'active' : ''}" data-view="detalhado">Detailed</button>
                     </div>
-                    <input type="text" class="data-search" id="datasetSearch" placeholder="Buscar municipio ou indicador..." value="${appState.datasetSearch}">
-                    <span class="data-count">${rows.length} registros</span>
+                    <input type="text" class="data-search" id="datasetSearch" placeholder="Search municipality or line item..." value="${appState.datasetSearch}">
+                    <span class="data-count">${rows.length} records</span>
                 </div>
                 <div class="data-table-wrap">
                     <table class="data-table">
@@ -868,7 +868,7 @@ function renderDataset() {
 }
 
 /* ═══════════════════════════════════════
-   RENDER PRINCIPAL
+   MAIN RENDER
    ═══════════════════════════════════════ */
 
 function render() {
@@ -887,7 +887,7 @@ function render() {
 
     html += `
         <footer class="footer">
-            Fontes: <a href="https://servicodados.ibge.gov.br/api/docs" target="_blank">IBGE/FINBRA</a> (2013–2024) |
+            Sources: <a href="https://servicodados.ibge.gov.br/api/docs" target="_blank">IBGE/FINBRA</a> (2013–2024) |
             <a href="https://siconfi.tesouro.gov.br/" target="_blank">SICONFI/Tesouro Nacional</a> (2025+) |
             <a href="https://github.com/Fexndev" target="_blank">GitHub</a>
         </footer>
@@ -899,7 +899,7 @@ function render() {
     try {
         if (appState.aba === 'visao-geral') mountVisaoGeral();
         else if (appState.aba === 'comparativo') mountComparativo();
-    } catch (e) { console.error('Erro ao montar graficos:', e); }
+    } catch (e) { console.error('Error mounting charts:', e); }
 
     bindEvents();
 }
@@ -964,7 +964,7 @@ function bindEvents() {
         if (input) { input.focus(); input.setSelectionRange(input.value.length, input.value.length); }
     });
 
-    // Paginação das tabelas da Visão Geral
+    // Pagination for the Overview tables
     document.querySelectorAll('.table-pager-btn').forEach(el => {
         el.addEventListener('click', () => {
             const tid = el.dataset.table;
@@ -972,20 +972,20 @@ function bindEvents() {
             if (!appState._visaoRows || !appState._visaoRows[tid]) return;
 
             const headMap = {
-                t1: '<th class="num">Ano</th><th class="num">Receita</th><th class="num">Despesa</th><th class="num">Resultado</th>',
-                t2: '<th class="num">Ano</th><th class="num">Resultado</th><th class="num">Receita</th><th class="num">Despesa</th>',
-                t3: '<th class="num">Ano</th><th class="num">%Transf.</th><th class="num">%Propria</th><th class="num">Rigidez</th><th class="num">Cap.Inv.</th>',
+                t1: '<th class="num">Year</th><th class="num">Revenue</th><th class="num">Expenditure</th><th class="num">Result</th>',
+                t2: '<th class="num">Year</th><th class="num">Result</th><th class="num">Revenue</th><th class="num">Expenditure</th>',
+                t3: '<th class="num">Year</th><th class="num">%Transf.</th><th class="num">%Own</th><th class="num">Rigidity</th><th class="num">Inv.Cap.</th>',
             };
 
             const container = document.getElementById('paged-' + tid);
             if (container) {
                 container.innerHTML = pagedTable(tid, headMap[tid], appState._visaoRows[tid], page);
-                // Re-bind paginação para os novos botões
+                // Re-bind pagination for the new buttons
                 container.querySelectorAll('.table-pager-btn').forEach(btn => {
                     btn.addEventListener('click', () => {
                         const p2 = parseInt(btn.dataset.page);
                         container.innerHTML = pagedTable(tid, headMap[tid], appState._visaoRows[tid], p2);
-                        // Recursivo - re-bind
+                        // Recursive re-bind
                         bindPager(container, tid, headMap[tid]);
                     });
                 });
@@ -1014,16 +1014,16 @@ async function init() {
 
     try {
         const res = await fetch('data/processed/dre_fiscal.json');
-        if (!res.ok) throw new Error('Falha ao carregar dados');
+        if (!res.ok) throw new Error('Failed to load data');
         appState.raw = await res.json();
 
-        // Seta ano mais recente
+        // Set the most recent year
         appState.ano = Math.max(...appState.raw.anos);
 
         render();
     } catch (err) {
-        console.error('Erro:', err);
-        document.getElementById('app').innerHTML = `<div class="loading"><p>Erro ao carregar dados: ${err.message}</p></div>`;
+        console.error('Error:', err);
+        document.getElementById('app').innerHTML = `<div class="loading"><p>Error loading data: ${err.message}</p></div>`;
     }
 }
 

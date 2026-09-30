@@ -1,6 +1,6 @@
 """
-Módulo de Extração — Pipeline ETL Finanças Públicas Municipais
-Extrai dados da API do IBGE (Pesquisa 21 - Finanças Públicas)
+Extraction module | ETL pipeline for Brazilian municipal public finances
+Extracts data from the IBGE API (Survey 21 - Public Finances)
 """
 
 import json
@@ -15,7 +15,7 @@ logger = logging.getLogger(__name__)
 
 BASE_URL = "https://servicodados.ibge.gov.br/api/v1/pesquisas/21/indicadores"
 
-# Indicadores de Receita
+# Revenue line items
 RECEITAS_CORRENTES = {
     165603: "Impostos, Taxas e Contrib. de Melhoria",
     165607: "Contribuições",
@@ -35,13 +35,13 @@ RECEITAS_CAPITAL = {
     165618: "Outras Receitas de Capital",
 }
 
-# Indicadores de Despesa (Empenhadas — compromisso firmado, mais conservador)
+# Expenditure line items (committed: a firm commitment, more conservative)
 DESPESAS = {
     28136: "Despesas Correntes Empenhadas",
     28135: "Despesas de Capital Empenhadas",
 }
 
-# Totais (para validação)
+# Totals (for validation)
 TOTAIS = {
     28144: "Total Receitas Correntes",
     28142: "Total Receitas de Capital",
@@ -51,7 +51,7 @@ TOTAIS = {
 
 TODOS_INDICADORES = {**RECEITAS_CORRENTES, **RECEITAS_CAPITAL, **DESPESAS, **TOTAIS}
 
-# Capitais brasileiras (código IBGE 7 dígitos)
+# Brazilian state capitals (7-digit IBGE code)
 CAPITAIS = {
     "1100205": "Porto Velho",
     "1200401": "Rio Branco",
@@ -87,15 +87,15 @@ def extrair_indicadores(localidades: Optional[List[str]] = None,
                         periodos: Optional[List[str]] = None,
                         max_retries: int = 3) -> List[dict]:
     """
-    Extrai indicadores de finanças públicas da API do IBGE.
+    Extracts public finance line items from the IBGE API.
 
     Args:
-        localidades: Lista de códigos IBGE (7 dígitos). Default: todas as capitais.
-        periodos: Lista de anos (ex: ["2023", "2024"]). Default: todos disponíveis.
-        max_retries: Número máximo de tentativas por requisição.
+        localidades: List of IBGE codes (7 digits). Default: all state capitals.
+        periodos: List of years (e.g. ["2023", "2024"]). Default: all available.
+        max_retries: Maximum number of attempts per request.
 
     Returns:
-        Lista de dicts com dados brutos da API.
+        List of dicts with raw API data.
     """
     if localidades is None:
         localidades = list(CAPITAIS.keys())
@@ -105,13 +105,13 @@ def extrair_indicadores(localidades: Optional[List[str]] = None,
 
     for localidade in localidades:
         nome = CAPITAIS.get(localidade, localidade)
-        logger.info(f"Extraindo dados de {nome} ({localidade})...")
+        logger.info(f"Extracting data for {nome} ({localidade})...")
 
         url = f"{BASE_URL}/{ids_indicadores}/resultados/{localidade}"
         dados = _fazer_requisicao(url, max_retries)
 
         if dados is None:
-            logger.warning(f"Falha ao extrair dados de {nome}")
+            logger.warning(f"Failed to extract data for {nome}")
             continue
 
         todos_dados.append({
@@ -120,15 +120,15 @@ def extrair_indicadores(localidades: Optional[List[str]] = None,
             "dados": dados,
         })
 
-        # Respeita rate limit da API
+        # Respect the API rate limit
         time.sleep(0.5)
 
-    logger.info(f"Extração concluída: {len(todos_dados)}/{len(localidades)} municípios")
+    logger.info(f"Extraction complete: {len(todos_dados)}/{len(localidades)} municipalities")
     return todos_dados
 
 
 def salvar_dados_brutos(dados: List[dict], diretorio) -> Path:
-    """Salva dados brutos em JSON no diretório especificado."""
+    """Saves raw data as JSON in the given directory."""
     diretorio = Path(diretorio)
     diretorio.mkdir(parents=True, exist_ok=True)
 
@@ -138,19 +138,19 @@ def salvar_dados_brutos(dados: List[dict], diretorio) -> Path:
     with open(caminho, "w", encoding="utf-8") as f:
         json.dump(dados, f, ensure_ascii=False, indent=2)
 
-    logger.info(f"Dados brutos salvos em {caminho}")
+    logger.info(f"Raw data saved to {caminho}")
     return caminho
 
 
 def _fazer_requisicao(url: str, max_retries: int = 3) -> Optional[List[dict]]:
-    """Faz requisição GET com retry."""
+    """Performs a GET request with retry."""
     for tentativa in range(1, max_retries + 1):
         try:
             response = requests.get(url, timeout=30)
             response.raise_for_status()
             return response.json()
         except Exception as e:
-            logger.warning(f"Tentativa {tentativa}/{max_retries} falhou: {e}")
+            logger.warning(f"Attempt {tentativa}/{max_retries} failed: {e}")
             if tentativa < max_retries:
                 time.sleep(2 * tentativa)
 
@@ -158,13 +158,13 @@ def _fazer_requisicao(url: str, max_retries: int = 3) -> Optional[List[dict]]:
 
 
 # ═══════════════════════════════════════════════════════════════
-# SICONFI (Tesouro Nacional) — RREO bimestral (2025+)
+# SICONFI (National Treasury) | bimonthly RREO (2025+)
 # ═══════════════════════════════════════════════════════════════
 
 SICONFI_BASE = "https://apidatalake.tesouro.gov.br/ords/siconfi/tt/rreo"
 
-# Mapeamento: conta SICONFI (uppercase normalizado) → indicador_id FINBRA
-# Nomes normalizados sem acentos para matching robusto
+# Mapping: SICONFI account (normalised uppercase) → FINBRA indicador_id
+# Names normalised without accents for robust matching
 SICONFI_RECEITAS_MAP = {
     "IMPOSTOS, TAXAS E CONTRIBUICOES DE MELHORIA": 165603,
     "CONTRIBUICOES": 165607,
@@ -180,7 +180,7 @@ SICONFI_RECEITAS_MAP = {
 
 
 def _normalizar_conta(nome):
-    """Remove acentos e normaliza para matching."""
+    """Removes accents and normalises for matching."""
     import unicodedata
     nfkd = unicodedata.normalize('NFKD', nome)
     return ''.join(c for c in nfkd if not unicodedata.combining(c)).upper().strip()
@@ -190,14 +190,14 @@ def extrair_siconfi(localidades: Optional[List[str]] = None,
                     exercicios: Optional[List[int]] = None,
                     max_retries: int = 3) -> List[dict]:
     """
-    Extrai dados do SICONFI/RREO (Tesouro Nacional) para anos recentes (2025+).
+    Extracts SICONFI/RREO data (National Treasury) for recent years (2025+).
 
-    Para cada município/exercício, busca:
-    - Anexo 01: Receitas (contas detalhadas)
-    - Anexo 14: Resumo (despesa empenhada total + despesa de capital)
+    For each municipality/fiscal year, fetches:
+    - Annex 01: Revenue (detailed accounts)
+    - Annex 14: Summary (total committed expenditure + capital expenditure)
 
     Returns:
-        Lista de dicts com estrutura compatível com o FINBRA:
+        List of dicts with a FINBRA-compatible structure:
         [{"localidade": "3550308", "nome": "São Paulo", "ano": 2025, "indicadores": {id: valor}}]
     """
     if localidades is None:
@@ -208,16 +208,16 @@ def extrair_siconfi(localidades: Optional[List[str]] = None,
     todos_dados = []
 
     for exercicio in exercicios:
-        # 2026 pode ter apenas período 1; 2025 tem período 6 (ano completo)
+        # 2026 may only have period 1; 2025 has period 6 (full year)
         periodo = 6 if exercicio <= 2025 else 1
 
         for localidade in localidades:
             nome = CAPITAIS.get(localidade, localidade)
-            logger.info(f"SICONFI: {nome} ({localidade}) — {exercicio} período {periodo}...")
+            logger.info(f"SICONFI: {nome} ({localidade}) | {exercicio} period {periodo}...")
 
             indicadores = {}
 
-            # ── Receitas (Anexo 01) ──
+            # ── Revenue (Annex 01) ──
             receitas = _buscar_siconfi_anexo(
                 exercicio, periodo, "RREO-Anexo 01", localidade, max_retries
             )
@@ -231,12 +231,12 @@ def extrair_siconfi(localidades: Optional[List[str]] = None,
                             if valor is not None:
                                 ind_id = SICONFI_RECEITAS_MAP[conta_norm]
                                 val = float(valor)
-                                # Pode haver duplicatas (orçamentário + intraorçamentário)
-                                # Mantém o maior valor (o principal, não o intra)
+                                # There may be duplicates (budgetary + intra-budgetary)
+                                # Keep the largest value (the main one, not the intra)
                                 if ind_id not in indicadores or val > indicadores[ind_id]:
                                     indicadores[ind_id] = val
 
-            # ── Despesas (Anexo 14 — resumo) ──
+            # ── Expenditure (Annex 14: summary) ──
             resumo = _buscar_siconfi_anexo(
                 exercicio, periodo, "RREO-Anexo 14", localidade, max_retries
             )
@@ -249,10 +249,10 @@ def extrair_siconfi(localidades: Optional[List[str]] = None,
                     valor = item.get("valor")
                     if valor is None:
                         continue
-                    # Despesa empenhada total: coluna "Até o Bimestre"
+                    # Total committed expenditure: column "Até o Bimestre" (year to date)
                     if conta == "Despesas Empenhadas" and "Bimestre" in coluna and "No Bimestre" not in coluna:
                         desp_total = float(valor)
-                    # Despesa de capital: coluna "Valor Apurado no Exercício"
+                    # Capital expenditure: column "Valor Apurado no Exercício" (amount for the year)
                     elif "Despesa de Capital" in conta and "Apurado" in coluna:
                         desp_capital = float(valor)
 
@@ -262,8 +262,8 @@ def extrair_siconfi(localidades: Optional[List[str]] = None,
                         indicadores[28136] = desp_corrente
                         indicadores[28135] = desp_capital
                     else:
-                        # Dados parciais (ex: 1o bimestre) — sem split corrente/capital
-                        # Usa total como corrente (conservador)
+                        # Partial data (e.g. 1st bimester): no current/capital split
+                        # Use the total as current (conservative)
                         indicadores[28136] = desp_total
                         indicadores[28135] = 0.0
 
@@ -278,14 +278,14 @@ def extrair_siconfi(localidades: Optional[List[str]] = None,
 
             time.sleep(0.3)
 
-        logger.info(f"SICONFI {exercicio}: {sum(1 for d in todos_dados if d['ano'] == exercicio)} municípios extraídos")
+        logger.info(f"SICONFI {exercicio}: {sum(1 for d in todos_dados if d['ano'] == exercicio)} municipalities extracted")
 
     return todos_dados
 
 
 def _buscar_siconfi_anexo(exercicio: int, periodo: int, anexo: str,
                           id_ente: str, max_retries: int = 3) -> Optional[List[dict]]:
-    """Busca um anexo do RREO no SICONFI."""
+    """Fetches an RREO annex from SICONFI."""
     params = {
         "an_exercicio": exercicio,
         "nr_periodo": periodo,
@@ -305,7 +305,7 @@ def _buscar_siconfi_anexo(exercicio: int, periodo: int, anexo: str,
                 return None
             return items
         except Exception as e:
-            logger.warning(f"SICONFI tentativa {tentativa}/{max_retries}: {e}")
+            logger.warning(f"SICONFI attempt {tentativa}/{max_retries}: {e}")
             if tentativa < max_retries:
                 time.sleep(2 * tentativa)
 

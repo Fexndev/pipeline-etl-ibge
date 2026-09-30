@@ -1,4 +1,4 @@
-"""Testes do Pipeline ETL — Finanças Públicas Municipais."""
+"""ETL pipeline tests | Brazilian municipal public finances."""
 
 import sqlite3
 import tempfile
@@ -109,11 +109,11 @@ DADOS_BRUTOS_MOCK = [
 ]
 
 
-# ── Testes de Extração ───────────────────────────────────────
+# ── Extraction tests ───────────────────────────────────────
 
 class TestExtracao:
     def test_fazer_requisicao_sucesso(self):
-        """Testa requisição com mock de sucesso."""
+        """Tests a request with a successful mock."""
         mock_response = [{"id": 1, "res": []}]
 
         with patch("src.extract.requests.get") as mock_get:
@@ -125,15 +125,15 @@ class TestExtracao:
             assert resultado == mock_response
 
     def test_fazer_requisicao_falha(self):
-        """Testa que retorna None após esgotar retries."""
+        """Tests that None is returned after retries are exhausted."""
         with patch("src.extract.requests.get") as mock_get:
-            mock_get.side_effect = Exception("Erro de conexão")
+            mock_get.side_effect = Exception("Connection error")
 
             resultado = _fazer_requisicao("https://fake-url.com", max_retries=1)
             assert resultado is None
 
 
-# ── Testes de Transformação ──────────────────────────────────
+# ── Transformation tests ──────────────────────────────────
 
 class TestTransformacao:
     def test_converter_valor_valido(self):
@@ -160,16 +160,16 @@ class TestTransformacao:
         assert len(resultado) == 1
         r = resultado.iloc[0]
 
-        # Receita corrente = soma dos indicadores de receita corrente
+        # Current revenue = sum of the current revenue line items
         assert r["receita_corrente"] == 76_100_000_000.00
-        # Receita capital
+        # Capital revenue
         assert r["receita_capital"] == 2_615_000_000.00
-        # Receita total
+        # Total revenue
         assert r["receita_total"] == 78_715_000_000.00
-        # Despesas
+        # Expenditure
         assert r["despesa_corrente"] == 70_000_000_000.00
         assert r["despesa_capital"] == 8_000_000_000.00
-        # Resultado fiscal = receita - despesa
+        # Fiscal result = revenue - expenditure
         assert r["resultado_fiscal"] == 78_715_000_000.00 - 78_000_000_000.00
 
     def test_gerar_dre_formatada(self):
@@ -179,18 +179,18 @@ class TestTransformacao:
 
         assert "São Paulo" in dre
         assert "2024" in dre
-        assert "RECEITAS CORRENTES" in dre
-        assert "DESPESAS LIQUIDADAS" in dre
+        assert "CURRENT REVENUE" in dre
+        assert "EXPENDITURE" in dre
 
     def test_gerar_dre_municipio_inexistente(self):
         df = montar_dre(DADOS_BRUTOS_MOCK)
         resultado = calcular_resultado(df)
         dre = gerar_dre_formatada(resultado, df, "0000000", 2024)
 
-        assert "não encontrados" in dre.lower()
+        assert "no data found" in dre.lower()
 
 
-# ── Testes de Carga ──────────────────────────────────────────
+# ── Load tests ──────────────────────────────────────────
 
 class TestCarga:
     def test_salvar_sqlite(self):

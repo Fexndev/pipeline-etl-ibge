@@ -1,6 +1,6 @@
 """
-Módulo de Transformação — Pipeline ETL Finanças Públicas Municipais
-Transforma dados brutos da API IBGE em DRE Fiscal estruturada.
+Transformation module | ETL pipeline for Brazilian municipal public finances
+Turns raw IBGE API data into a structured fiscal statement.
 """
 
 import logging
@@ -22,10 +22,10 @@ logger = logging.getLogger(__name__)
 
 def montar_dre(dados_brutos: list[dict]) -> pd.DataFrame:
     """
-    Transforma dados brutos da API em DataFrame com estrutura de DRE.
+    Turns raw API data into a DataFrame with a statement structure.
 
     Returns:
-        DataFrame com colunas:
+        DataFrame with columns:
         municipio_cod, municipio_nome, ano, indicador_id, indicador_nome,
         classificacao (receita_corrente, receita_capital, despesa, total), valor
     """
@@ -57,18 +57,18 @@ def montar_dre(dados_brutos: list[dict]) -> pd.DataFrame:
                         })
 
     df = pd.DataFrame(registros)
-    logger.info(f"DRE montada: {len(df)} registros, "
-                f"{df['municipio_cod'].nunique()} municípios, "
-                f"{df['ano'].nunique()} anos")
+    logger.info(f"Statement built: {len(df)} records, "
+                f"{df['municipio_cod'].nunique()} municipalities, "
+                f"{df['ano'].nunique()} years")
     return df
 
 
 def calcular_resultado(df: pd.DataFrame) -> pd.DataFrame:
     """
-    Calcula resultado fiscal e indicadores para cada município/ano.
+    Calculates the fiscal result and indicators for each municipality/year.
 
     Returns:
-        DataFrame com colunas:
+        DataFrame with columns:
         municipio_cod, municipio_nome, ano,
         receita_corrente, receita_capital, receita_total,
         despesa_corrente, despesa_capital, despesa_total,
@@ -88,7 +88,7 @@ def calcular_resultado(df: pd.DataFrame) -> pd.DataFrame:
         desp_capital = _soma_por_ids(grupo, [28135])
         desp_total = desp_corrente + desp_capital
 
-        # Transferências = correntes + capital
+        # Transfers = current + capital
         transferencias = _soma_por_ids(grupo, [165612, 165617])
 
         resultado_fiscal = rec_total - desp_total
@@ -111,7 +111,7 @@ def calcular_resultado(df: pd.DataFrame) -> pd.DataFrame:
         })
 
     df_resultado = pd.DataFrame(resultados)
-    logger.info(f"Resultado fiscal calculado: {len(df_resultado)} registros")
+    logger.info(f"Fiscal result calculated: {len(df_resultado)} records")
     return df_resultado
 
 
@@ -120,10 +120,10 @@ def gerar_dre_formatada(df_resultado: pd.DataFrame,
                         municipio_cod: str,
                         ano: int) -> str:
     """
-    Gera DRE fiscal formatada para um município/ano específico.
+    Builds a formatted fiscal statement for a specific municipality/year.
 
     Returns:
-        String com o demonstrativo formatado.
+        String with the formatted statement.
     """
     res = df_resultado[
         (df_resultado["municipio_cod"] == municipio_cod)
@@ -131,7 +131,7 @@ def gerar_dre_formatada(df_resultado: pd.DataFrame,
     ]
 
     if res.empty:
-        return f"Dados não encontrados para {municipio_cod} em {ano}"
+        return f"No data found for {municipio_cod} in {ano}"
 
     r = res.iloc[0]
     nome = r["municipio_nome"]
@@ -148,54 +148,54 @@ def gerar_dre_formatada(df_resultado: pd.DataFrame,
     def fmt(valor):
         return f"R$ {valor:>18,.2f}"
 
-    sinal = "SUPERÁVIT" if r["resultado_fiscal"] >= 0 else "DÉFICIT"
+    sinal = "SURPLUS" if r["resultado_fiscal"] >= 0 else "DEFICIT"
     largura = 62
 
     linhas = [
         "=" * largura,
-        f"  DRE FISCAL — {nome} ({ano})".center(largura),
+        f"  FISCAL STATEMENT | {nome} ({ano})".center(largura),
         "=" * largura,
         "",
-        "  RECEITAS CORRENTES",
-        f"    Impostos, Taxas e Contrib.    {fmt(_val(165603))}",
-        f"    Contribuições                 {fmt(_val(165607))}",
-        f"    Receita Patrimonial           {fmt(_val(165608))}",
-        f"    Receita Agropecuária          {fmt(_val(165609))}",
-        f"    Receita Industrial            {fmt(_val(165610))}",
-        f"    Receita de Serviços           {fmt(_val(165611))}",
-        f"    Transferências Correntes      {fmt(_val(165612))}",
-        f"    Outras Receitas Correntes     {fmt(_val(165613))}",
-        f"  TOTAL RECEITAS CORRENTES        {fmt(r['receita_corrente'])}",
+        "  CURRENT REVENUE",
+        f"    Taxes, Fees and Levies        {fmt(_val(165603))}",
+        f"    Contributions                 {fmt(_val(165607))}",
+        f"    Property Income               {fmt(_val(165608))}",
+        f"    Agricultural Revenue          {fmt(_val(165609))}",
+        f"    Industrial Revenue            {fmt(_val(165610))}",
+        f"    Service Revenue               {fmt(_val(165611))}",
+        f"    Current Transfers             {fmt(_val(165612))}",
+        f"    Other Current Revenue         {fmt(_val(165613))}",
+        f"  TOTAL CURRENT REVENUE           {fmt(r['receita_corrente'])}",
         "",
-        "  RECEITAS DE CAPITAL",
-        f"    Operações de Crédito          {fmt(_val(165614))}",
-        f"    Alienação de Bens             {fmt(_val(165615))}",
-        f"    Amortização de Empréstimos    {fmt(_val(165616))}",
-        f"    Transferências de Capital     {fmt(_val(165617))}",
-        f"    Outras Receitas de Capital    {fmt(_val(165618))}",
-        f"  TOTAL RECEITAS DE CAPITAL       {fmt(r['receita_capital'])}",
-        "",
-        "-" * largura,
-        f"  RECEITA TOTAL                   {fmt(r['receita_total'])}",
-        "-" * largura,
-        "",
-        "  DESPESAS LIQUIDADAS",
-        f"    Despesas Correntes            {fmt(r['despesa_corrente'])}",
-        f"    Despesas de Capital           {fmt(r['despesa_capital'])}",
+        "  CAPITAL REVENUE",
+        f"    Credit Operations             {fmt(_val(165614))}",
+        f"    Asset Sales                   {fmt(_val(165615))}",
+        f"    Loan Repayments Received      {fmt(_val(165616))}",
+        f"    Capital Transfers             {fmt(_val(165617))}",
+        f"    Other Capital Revenue         {fmt(_val(165618))}",
+        f"  TOTAL CAPITAL REVENUE           {fmt(r['receita_capital'])}",
         "",
         "-" * largura,
-        f"  DESPESA TOTAL                   {fmt(r['despesa_total'])}",
+        f"  TOTAL REVENUE                   {fmt(r['receita_total'])}",
+        "-" * largura,
+        "",
+        "  EXPENDITURE",
+        f"    Current Expenditure           {fmt(r['despesa_corrente'])}",
+        f"    Capital Expenditure           {fmt(r['despesa_capital'])}",
+        "",
+        "-" * largura,
+        f"  TOTAL EXPENDITURE               {fmt(r['despesa_total'])}",
         "-" * largura,
         "",
         "=" * largura,
         f"  {sinal}                         {fmt(r['resultado_fiscal'])}",
         "=" * largura,
         "",
-        "  INDICADORES",
-        f"    Dependência de Transferências:  {r['pct_transferencias']:.1f}%",
-        f"    Receita Própria:                {r['pct_receita_propria']:.1f}%",
-        f"    Rigidez Orçamentária:           {r['rigidez_orcamentaria']:.1f}%",
-        f"    Capacidade de Investimento:     {r['capacidade_investimento']:.1f}%",
+        "  INDICATORS",
+        f"    Transfer Dependence:            {r['pct_transferencias']:.1f}%",
+        f"    Own Revenue:                    {r['pct_receita_propria']:.1f}%",
+        f"    Budget Rigidity:                {r['rigidez_orcamentaria']:.1f}%",
+        f"    Investment Capacity:            {r['capacidade_investimento']:.1f}%",
         "=" * largura,
     ]
 
@@ -204,8 +204,8 @@ def gerar_dre_formatada(df_resultado: pd.DataFrame,
 
 def transformar_siconfi(dados_siconfi: list) -> pd.DataFrame:
     """
-    Transforma dados do SICONFI para o mesmo formato do montar_dre().
-    Cada item em dados_siconfi tem: localidade, nome, ano, indicadores (dict id→valor).
+    Converts SICONFI data to the same format as montar_dre().
+    Each item in dados_siconfi has: localidade, nome, ano, indicadores (dict id→value).
     """
     registros = []
 
@@ -230,9 +230,9 @@ def transformar_siconfi(dados_siconfi: list) -> pd.DataFrame:
 
     df = pd.DataFrame(registros)
     if not df.empty:
-        logger.info(f"SICONFI transformado: {len(df)} registros, "
-                    f"{df['municipio_cod'].nunique()} municípios, "
-                    f"{df['ano'].nunique()} anos")
+        logger.info(f"SICONFI transformed: {len(df)} records, "
+                    f"{df['municipio_cod'].nunique()} municipalities, "
+                    f"{df['ano'].nunique()} years")
     return df
 
 

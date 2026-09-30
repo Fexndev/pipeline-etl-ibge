@@ -1,6 +1,6 @@
 """
-Módulo de Carga — Pipeline ETL Finanças Públicas Municipais
-Salva dados processados em SQLite, CSV e JSON.
+Load module | ETL pipeline for Brazilian municipal public finances
+Saves processed data to SQLite, CSV and JSON.
 """
 
 import json
@@ -18,11 +18,11 @@ def salvar_sqlite(df_detalhado: pd.DataFrame,
                   df_resultado: pd.DataFrame,
                   caminho_db: Union[str, Path]) -> Path:
     """
-    Salva DataFrames em banco SQLite.
+    Saves DataFrames to a SQLite database.
 
-    Tabelas criadas:
-    - dre_detalhado: todos os indicadores por município/ano
-    - dre_resultado: resultado fiscal consolidado por município/ano
+    Tables created:
+    - dre_detalhado: every line item per municipality/year
+    - dre_resultado: consolidated fiscal result per municipality/year
     """
     caminho_db = Path(caminho_db)
     caminho_db.parent.mkdir(parents=True, exist_ok=True)
@@ -31,7 +31,7 @@ def salvar_sqlite(df_detalhado: pd.DataFrame,
         df_detalhado.to_sql("dre_detalhado", conn, if_exists="replace", index=False)
         df_resultado.to_sql("dre_resultado", conn, if_exists="replace", index=False)
 
-        # Cria índices para consultas rápidas
+        # Create indexes for fast queries
         conn.execute(
             "CREATE INDEX IF NOT EXISTS idx_det_mun_ano "
             "ON dre_detalhado(municipio_cod, ano)"
@@ -41,9 +41,9 @@ def salvar_sqlite(df_detalhado: pd.DataFrame,
             "ON dre_resultado(municipio_cod, ano)"
         )
 
-    logger.info(f"SQLite salvo em {caminho_db} "
-                f"({len(df_detalhado)} registros detalhados, "
-                f"{len(df_resultado)} resultados)")
+    logger.info(f"SQLite saved to {caminho_db} "
+                f"({len(df_detalhado)} detailed records, "
+                f"{len(df_resultado)} results)")
     return caminho_db
 
 
@@ -51,10 +51,10 @@ def exportar_csv(df_detalhado: pd.DataFrame,
                  df_resultado: pd.DataFrame,
                  diretorio: Union[str, Path]) -> Tuple[Path, Path]:
     """
-    Exporta DataFrames para CSV.
+    Exports DataFrames to CSV.
 
     Returns:
-        Tupla com caminhos dos arquivos (detalhado, resultado).
+        Tuple with the file paths (detailed, result).
     """
     diretorio = Path(diretorio)
     diretorio.mkdir(parents=True, exist_ok=True)
@@ -65,7 +65,7 @@ def exportar_csv(df_detalhado: pd.DataFrame,
     df_detalhado.to_csv(caminho_det, index=False, encoding="utf-8-sig")
     df_resultado.to_csv(caminho_res, index=False, encoding="utf-8-sig")
 
-    logger.info(f"CSVs exportados em {diretorio}")
+    logger.info(f"CSVs exported to {diretorio}")
     return caminho_det, caminho_res
 
 
@@ -73,20 +73,20 @@ def exportar_json(df_detalhado: pd.DataFrame,
                   df_resultado: pd.DataFrame,
                   caminho: Union[str, Path]) -> Path:
     """
-    Exporta dados em JSON otimizado para o dashboard frontend.
+    Exports data as JSON optimised for the frontend dashboard.
     """
     caminho = Path(caminho)
     caminho.parent.mkdir(parents=True, exist_ok=True)
 
-    # Municípios únicos
+    # Unique municipalities
     municipios = {}
     for _, row in df_resultado.drop_duplicates("municipio_cod").iterrows():
         municipios[row["municipio_cod"]] = row["municipio_nome"]
 
-    # Anos disponíveis
+    # Available years
     anos = sorted(df_resultado["ano"].unique().tolist())
 
-    # Detalhado compacto
+    # Compact detailed data
     detalhado = []
     for _, row in df_detalhado.iterrows():
         detalhado.append({
@@ -96,7 +96,7 @@ def exportar_json(df_detalhado: pd.DataFrame,
             "valor": round(row["valor"], 2),
         })
 
-    # Resultado compacto
+    # Compact result data
     resultado = []
     for _, row in df_resultado.iterrows():
         resultado.append({
@@ -125,5 +125,5 @@ def exportar_json(df_detalhado: pd.DataFrame,
     with open(caminho, "w", encoding="utf-8") as f:
         json.dump(data, f, ensure_ascii=False)
 
-    logger.info(f"JSON exportado em {caminho} ({len(resultado)} resultados)")
+    logger.info(f"JSON exported to {caminho} ({len(resultado)} results)")
     return caminho

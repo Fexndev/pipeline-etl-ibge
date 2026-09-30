@@ -1,9 +1,9 @@
-name: Pipeline ETL — Finanças Públicas
+name: ETL Pipeline | Public Finances
 
 on:
   schedule:
-    - cron: "0 6 1 */2 *"  # Dia 1 a cada 2 meses (bimestral) às 06:00 UTC
-  workflow_dispatch:       # Permite execução manual
+    - cron: "0 6 1 */2 *"  # Day 1 every 2 months (bimonthly) at 06:00 UTC
+  workflow_dispatch:       # Allows manual runs
 
 jobs:
   etl:
@@ -18,19 +18,19 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Instalar dependências
+      - name: Install dependencies
         run: pip install -r requirements.txt
 
-      - name: Executar testes
+      - name: Run tests
         run: pytest tests/ -v
 
-      - name: Executar pipeline
+      - name: Run pipeline
         run: python src/pipeline.py
 
-      - name: Commit dos dados atualizados
+      - name: Commit updated data
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git add data/processed/
-          git diff --staged --quiet || git commit -m "dados: atualiza DRE fiscal $(date +%Y-%m-%d)"
+          git diff --staged --quiet || git commit -m "data: update fiscal statements $(date +%Y-%m-%d)"
           git push
